@@ -1,4 +1,28 @@
+# Dependencies
 node_modules/
+frontend/node_modules/
+
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# Frontend build output
+frontend/dist/
+dist/
+
+# Environment variables (never commit real secrets)
 .env
+.env.*
+!.env.example
+!**/.env.example
+
+# OS / Editor
+.DS_Store
+Thumbs.db
