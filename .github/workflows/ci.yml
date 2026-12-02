@@ -92,3 +92,42 @@ jobs:
       - name: Build Production Assets
         working-directory: frontend
         run: npm run build
+
+  docker-smoke:
+    name: Docker Compose Full-Stack Smoke Test
+    runs-on: ubuntu-latest
+    needs: [backend-python, frontend-react]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Validate Compose & Build Stack
+        run: |
+          docker compose config -q
+          docker compose up --build -d
+
+      - name: Wait for Healthy Containers & Verify HTTP 200
+        run: |
+          for svc in maflighttracker-backend maflighttracker-frontend; do
+            echo "Waiting for $svc to report healthy..."
+            for i in $(seq 1 30); do
+              status=$(docker inspect --format='{{.State.Health.Status}}' "$svc" 2>/dev/null || echo "starting")
+              if [ "$status" = "healthy" ]; then
+                echo "$svc is healthy!"
+                break
+              fi
+              if [ "$i" -eq 30 ]; then
+                echo "Timed out waiting for $svc (last status: $status)"
+                docker compose logs
+                exit 1
+              fi
+              sleep 2
+            done
+          done
+          curl -fsS http://127.0.0.1:8000/health | grep -q '"status":"ok"'
+          curl -fsS http://127.0.0.1:5173/ >/dev/null
+          curl -fsS http://127.0.0.1:5173/health | grep -q '"status":"ok"'
+
+      - name: Tear Down Docker Compose Stack
+        if: always()
+        run: docker compose down -v
