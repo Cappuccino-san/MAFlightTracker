@@ -1,7 +1,6 @@
 import asyncio
-from contextlib import asynccontextmanager, suppress
 import logging
-from typing import List
+from contextlib import asynccontextmanager, suppress
 
 import httpx
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -28,7 +27,7 @@ POLL_INTERVAL = settings.poll_interval  # Seconds
 # Store active websocket connections
 class ConnectionManager:
     def __init__(self):
-        self.active_connections: List[WebSocket] = []
+        self.active_connections: list[WebSocket] = []
 
     async def connect(self, websocket: WebSocket):
         await websocket.accept()
@@ -44,7 +43,7 @@ class ConnectionManager:
         for connection in list(self.active_connections):
             try:
                 await connection.send_json(message)
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001
                 logger.error("Error sending to client: %s", e)
                 self.disconnect(connection)
 
@@ -62,7 +61,7 @@ async def fetch_metadata(icao: str, callsign: str):
             resp = await client.get(f"https://hexdb.io/api/v1/aircraft/{icao}", timeout=5.0)
             if resp.status_code == 200:
                 aircraft_info = resp.json()
-    except Exception as e:
+    except (httpx.HTTPError, ValueError) as e:
         logger.warning("Failed to fetch hexdb for %s: %s", icao, e)
 
     # Fetch route info from OpenSky (authenticated if credentials provided, else anonymous)
@@ -82,7 +81,7 @@ async def fetch_metadata(icao: str, callsign: str):
                 )
                 if resp.status_code == 200:
                     route_info = resp.json()
-        except Exception as e:
+        except (httpx.HTTPError, ValueError) as e:
             logger.warning("Failed to fetch route for %s: %s", callsign, e)
 
     metadata_cache[icao] = {
@@ -144,7 +143,8 @@ def parse_states(states: list) -> list:
                     "route": [],
                 }
             )
-        except Exception:
+        except (KeyError, TypeError, ValueError) as e:
+            logger.debug("Skipping malformed aircraft state: %s", e)
             continue
     return parsed
 
@@ -195,7 +195,7 @@ async def poll_opensky():
                         await manager.broadcast({"type": "flights_update", "data": parsed_data})
                     else:
                         raise RuntimeError(f"ADSB.lol API error: {response.status_code}")
-                except Exception as e:
+                except (httpx.HTTPError, RuntimeError, ValueError) as e:
                     logger.error("Error fetching data: %s", e)
 
             await asyncio.sleep(POLL_INTERVAL)
@@ -232,7 +232,7 @@ async def websocket_endpoint(websocket: WebSocket):
             await websocket.receive_text()
     except WebSocketDisconnect:
         manager.disconnect(websocket)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         logger.error("WebSocket error: %s", e)
         manager.disconnect(websocket)
 

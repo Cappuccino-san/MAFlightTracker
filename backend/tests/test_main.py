@@ -11,8 +11,8 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from config import Settings  # noqa: E402
-from main import app, parse_states, update_trails  # noqa: E402
+from config import Settings
+from main import app, parse_states, update_trails
 
 
 class TestSettingsValidation:
@@ -149,8 +149,7 @@ class TestHttpAndWebsocketEndpoints:
             assert payload["poll_interval"] >= 1
 
     def test_websocket_connect_and_disconnect(self):
-        with TestClient(app) as client:
-            with client.websocket_connect("/ws") as ws:
-                health_resp = client.get("/health")
-                assert health_resp.json()["active_connections"] >= 1
-                ws.close()
+        with TestClient(app) as client, client.websocket_connect("/ws") as ws:
+            health_resp = client.get("/health")
+            assert health_resp.json()["active_connections"] >= 1
+            ws.close()

@@ -1,7 +1,7 @@
 """Validated application configuration for the Live Flight Tracker backend."""
 
 from functools import lru_cache
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import AnyHttpUrl, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -21,11 +21,11 @@ class Settings(BaseSettings):
         case_sensitive=False,
     )
 
-    opensky_username: Optional[str] = Field(
+    opensky_username: str | None = Field(
         default=None,
         description="Optional OpenSky Network username for authenticated route lookups.",
     )
-    opensky_password: Optional[str] = Field(
+    opensky_password: str | None = Field(
         default=None,
         description="Optional OpenSky Network password paired with OPENSKY_USERNAME.",
     )
@@ -50,7 +50,7 @@ class Settings(BaseSettings):
 
     @field_validator("opensky_username", "opensky_password", mode="before")
     @classmethod
-    def _empty_str_to_none(cls, value: Optional[str]) -> Optional[str]:
+    def _empty_str_to_none(cls, value: str | None) -> str | None:
         if isinstance(value, str):
             stripped = value.strip()
             return stripped if stripped else None
