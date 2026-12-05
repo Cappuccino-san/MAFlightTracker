@@ -1,51 +1,49 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { PlaneTakeoff } from 'lucide-react';
 
 export default function FlightFlasher({ flights }) {
   const [alerts, setAlerts] = useState([]);
-  const [seenIcaos, setSeenIcaos] = useState(new Set());
+  const seenIcaosRef = useRef(new Set());
 
   useEffect(() => {
     if (flights.length === 0) return;
 
-    const currentIcaos = new Set(flights.map(f => f.icao));
     const newFlights = [];
-
-    // Find new flights that we haven't seen before
     for (const flight of flights) {
-      if (!seenIcaos.has(flight.icao)) {
+      if (!seenIcaosRef.current.has(flight.icao)) {
+        seenIcaosRef.current.add(flight.icao);
         newFlights.push(flight);
       }
     }
 
-    if (newFlights.length > 0) {
-      setSeenIcaos(prev => {
-        const next = new Set(prev);
-        newFlights.forEach(f => next.add(f.icao));
-        return next;
-      });
+    if (newFlights.length === 0) return;
 
-      // Add new alerts
-      const newAlerts = newFlights.map(f => ({
-        id: f.icao + '-' + Date.now(),
-        flight: f
-      }));
+    const timestamp = Date.now();
+    const newAlerts = newFlights.map((f) => ({
+      id: `${f.icao}-${timestamp}`,
+      flight: f,
+    }));
 
-      setAlerts(prev => [...prev, ...newAlerts]);
+    const addTimer = setTimeout(() => {
+      setAlerts((prev) => [...prev, ...newAlerts]);
+    }, 0);
 
-      // Remove alerts after 5 seconds
-      setTimeout(() => {
-        setAlerts(prev => prev.filter(a => !newAlerts.find(na => na.id === a.id)));
-      }, 5000);
-    }
+    const clearTimer = setTimeout(() => {
+      setAlerts((prev) => prev.filter((a) => !newAlerts.some((na) => na.id === a.id)));
+    }, 5000);
+
+    return () => {
+      clearTimeout(addTimer);
+      clearTimeout(clearTimer);
+    };
   }, [flights]);
 
   if (alerts.length === 0) return null;
 
   return (
     <div className="absolute top-4 right-4 z-[1000] flex flex-col gap-2 pointer-events-none">
-      {alerts.map(alert => (
-        <div 
+      {alerts.map((alert) => (
+        <div
           key={alert.id}
           className="bg-gray-900 border border-blue-500 rounded-lg p-3 shadow-lg shadow-blue-500/20 text-white flex items-center gap-3 animate-pulse"
         >
@@ -55,7 +53,9 @@ export default function FlightFlasher({ flights }) {
           <div>
             <div className="font-bold text-sm">New Aircraft Detected</div>
             <div className="text-xs text-gray-300">
-              {alert.flight.callsign} | Alt: {alert.flight.altitude ? `${Math.round(alert.flight.altitude)}m` : 'N/A'} | Spd: {alert.flight.velocity ? `${Math.round(alert.flight.velocity)}m/s` : 'N/A'}
+              {alert.flight.callsign} | Alt:{' '}
+              {alert.flight.altitude ? `${Math.round(alert.flight.altitude)}m` : 'N/A'} | Spd:{' '}
+              {alert.flight.velocity ? `${Math.round(alert.flight.velocity)}m/s` : 'N/A'}
             </div>
           </div>
         </div>
