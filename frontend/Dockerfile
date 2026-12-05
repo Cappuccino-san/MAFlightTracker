@@ -22,7 +22,7 @@ RUN npm run build
 # ------------------------------------------------------------------------------
 # Production Runtime (Non-Root Nginx on Port 8080)
 # ------------------------------------------------------------------------------
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
