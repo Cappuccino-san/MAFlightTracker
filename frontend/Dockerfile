@@ -2,7 +2,7 @@
 # MAFlightTracker Frontend — Multi-stage Vite Build -> Unprivileged Nginx
 # ==============================================================================
 
-FROM node:22-alpine AS builder
+FROM node:25-alpine AS builder
 WORKDIR /app
 
 COPY package.json package-lock.json ./
