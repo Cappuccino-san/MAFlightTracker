@@ -1,98 +1,87 @@
 # Massachusetts Live Flight Tracker (MAFlightTracker)
 
-[![CI/CD Pipeline](https://github.com/Cappuccino-san/MAFlightTracker/actions/workflows/ci.yml/badge.svg)](https://github.com/Cappuccino-san/MAFlightTracker/actions/workflows/ci.yml)
-[![GitHub Pages](https://github.com/Cappuccino-san/MAFlightTracker/actions/workflows/pages.yml/badge.svg)](https://cappuccino-san.github.io/MAFlightTracker/)
+[![CI](https://github.com/Cappuccino-san/MAFlightTracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Cappuccino-san/MAFlightTracker/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Cappuccino-san/MAFlightTracker)](https://github.com/Cappuccino-san/MAFlightTracker/releases)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![Node.js 22+](https://img.shields.io/badge/node-22+-339933.svg?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB.svg?logo=react&logoColor=black)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-8-646CFF.svg?logo=vite&logoColor=white)](https://vite.dev/)
-[![Docker](https://img.shields.io/badge/Docker-Compose-2496ED.svg?logo=docker&logoColor=white)](docker-compose.yml)
+[![Ruff](https://img.shields.io/badge/lint-Ruff%20%2B%20Oxlint-D7FF64.svg?logo=ruff&logoColor=black)](https://docs.astral.sh/ruff/)
+[![Docker](https://img.shields.io/badge/platform-Docker%20Compose-2496ED.svg?logo=docker&logoColor=white)](docker-compose.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**MAFlightTracker** is a real-time, 60fps airspace radar web application tracking live ADS-B traffic across Massachusetts and its 29 public-use regional airports (including Boston Logan `KBOS`, Hanscom `KBED`, Worcester `KORH`, Nantucket `KACK`, and Martha's Vineyard `KMVY`).
+A real-time airspace radar for Massachusetts: an async **FastAPI** service polls the ADSB.lol feed, normalizes units, and streams aircraft state over **WebSockets** to a **React 19 + Leaflet** UI that dead-reckons every aircraft at 60fps. It covers Boston Logan (`KBOS`) and 28 other public-use airports, polls upstream only while clients are connected, keeps memory bounded, and validates its configuration at startup so bad settings fail immediately.
 
-> **Live Radar Demo (GitHub Pages):** [https://cappuccino-san.github.io/MAFlightTracker/](https://cappuccino-san.github.io/MAFlightTracker/) *(Static Demo Mode with 60fps dead-reckoning over Massachusetts; run locally or via Docker Compose for live ADS-B WebSocket streaming)*
+> **Live demo (GitHub Pages):** https://cappuccino-san.github.io/MAFlightTracker/ — static demo mode with simulated traffic. Run locally or with Docker for live ADS-B data.
 
 ---
 
-## Quickstart
+## Key Systems / Features
 
-### 1. Bootstrap Environment Configuration
+- **Demand-driven telemetry hub**: the async poller skips upstream HTTP calls when no WebSocket clients are connected and broadcasts normalized JSON frames (ft→m, kts→m/s, fpm→m/s) to every connected client.
+- **Bounded state**: each ICAO hex keeps a trail of at most 15 points, and aircraft that leave the feed are pruned every cycle, so memory stays flat on long runs.
+- **60fps dead-reckoning**: `requestAnimationFrame` moves Leaflet markers imperatively, projecting each aircraft along its heading without a React re-render per frame.
+- **Fail-fast config**: Pydantic `BaseSettings` rejects partial OpenSky credentials, out-of-range poll intervals, and malformed URLs.
+- **Flight phase classification**: aircraft are tagged Taking Off / Landing / In Air / Landed; the UI also offers search, 29 toggleable airports, and alerts for newly seen aircraft.
+- **Hardened delivery**: non-root backend and unprivileged Nginx containers, `/ws` and `/health` reverse-proxied, a full-history Gitleaks scan in CI, and Dependabot across 4 ecosystems.
+
+## Quick Start / Installation
 
 ```bash
 git clone https://github.com/Cappuccino-san/MAFlightTracker.git
 cd MAFlightTracker
+cp .env.example .env            # anonymous mode works out of the box
 
-# Copy the safe placeholder template (anonymous mode works out of the box)
-cp .env.example .env
-```
+# Option A — Docker (recommended)
+docker compose up --build -d
+curl -fsS http://localhost:5173/health   # UI at http://localhost:5173
 
-### 2. Run Locally (Backend + Frontend)
-
-**Start the FastAPI WebSocket Backend:**
-
-```bash
+# Option B — local dev
 pip install -r backend/requirements-dev.txt
-cd backend
-python -m uvicorn main:app --reload --port 8000
+(cd backend && python -m uvicorn main:app --reload --port 8000) &
+cd frontend && npm ci && npm run dev     # http://localhost:5173
 ```
 
-**Start the React + Vite Frontend (new terminal):**
+Tear down with `docker compose down -v`.
+
+## Verification / Testing
 
 ```bash
-cd frontend
-npm ci
-npm run dev
-```
-
-Open `http://localhost:5173` in your browser. Verify backend health at `http://localhost:8000/health`.
-
-### 3. Run Offline Verification Suites
-
-All backend and frontend tests run 100% offline with zero live credentials or external network calls:
-
-```bash
-# Backend lint & unit/WebSocket smoke tests
-ruff check backend
+# Backend: format, lint, tests (12 offline pytest cases)
+ruff format --check backend && ruff check backend
 pytest -v backend/tests
 
-# Frontend lint, unit tests, and production bundle build
-cd frontend
-npm run lint
-npm test
-npm run build
+# Frontend: lint, tests (5 node:test cases), production build
+cd frontend && npm run lint && npm test && npm run build
 ```
+
+None of the tests call live external APIs. On every push to `main` and every pull request, [`ci.yml`](.github/workflows/ci.yml) runs:
+
+| Job | Checks |
+| :--- | :--- |
+| Secret Scan | Gitleaks over full git history |
+| Backend (Py 3.11 / 3.12) | `ruff format --check`, `ruff check`, `pytest` |
+| Frontend | `oxlint`, `node --test`, `vite build` |
+| Docker Smoke | `docker compose build`, then health checks on the backend and the proxied frontend |
 
 ---
 
-## Docker Quickstart
+## Latest Release Highlights
 
-Launch the non-root FastAPI backend and unprivileged Nginx frontend (with automatic WebSocket `/ws` and `/health` reverse-proxying) in an isolated Docker Compose network:
+**v0.1.0**: first tagged release of the full stack.
 
-```bash
-# Copy environment template (optional: configure OpenSky credentials inside .env)
-cp .env.example .env
+- ADSB.lol live telemetry (no auth required) with optional OpenSky route lookups.
+- 60fps dead-reckoning radar UI with a GitHub Pages demo mode.
+- Hardened Docker Compose stack, CI with format, lint, test, build, and smoke stages, and grouped Dependabot updates.
+- Governance: PR and issue templates, branch protection guidance, security policy.
 
-# Build and launch both services
-docker compose up --build -d
+## Roadmap
 
-# Verify backend and proxied frontend health endpoints (HTTP 200)
-curl -fsS http://localhost:8000/health
-curl -fsS http://localhost:5173/health
-
-# Access the live radar UI
-# Web UI: http://localhost:5173
-# WebSocket Stream: ws://localhost:5173/ws (proxied to backend:8000/ws)
-```
-
-> **Environment Injection Note:** `docker-compose.yml` reads variables from a root `.env` file automatically when present, and falls back safely to anonymous mode defaults when `.env` is absent. Never commit `.env` to version control; `.dockerignore` strictly excludes `.env*`, `.git`, `.venv`, and `node_modules` from build contexts.
-
-Tear down containers and networks cleanly with:
-
-```bash
-docker compose down -v
-```
+- [ ] Persist flight history (SQLite/Timescale) for replay and daily traffic stats.
+- [ ] Publish backend and frontend container images to GHCR on tagged releases.
+- [ ] Frontend component tests (Vitest + Testing Library) and coverage reporting in CI.
+- [ ] Airport arrival/departure boards built from flight-phase classification.
+- [ ] Configurable regions beyond Massachusetts.
 
 ---
 
@@ -167,24 +156,6 @@ Copy `.env.example` to `.env` to customize runtime behavior. Blank optional cred
 
 ---
 
-## Engineering Differentiation & Verification
+## Governance
 
-1. **60fps DOM-Detached Dead-Reckoning**: Rather than forcing React reconciliation on every animation frame, `InterpolatedFlightMarker` projects each aircraft's latitude/longitude forward along its true heading (`projectPosition` in `frontend/src/utils/flightUtils.js`) via `requestAnimationFrame` directly against Leaflet's imperative marker ref (`marker.setLatLng`), keeping CPU overhead low while polling upstream ADS-B only once every 10 seconds.
-2. **Demand-Driven Upstream Polling & Bounded Memory**: The background poller skips external HTTP requests completely when `manager.active_connections` is empty, caps each aircraft's trail to 15 coordinates, and prunes departed ICAO entries on every cycle so long-running containers exhibit flat memory usage.
-3. **Fail-Fast Configuration & Secret Hygiene**: Startup validation (`backend/config.py`) catches malformed URLs, invalid polling intervals, and half-configured OpenSky credentials before serving traffic. CI enforces full-history `gitleaks` scanning, `ruff`, `oxlint`, offline unit/WebSocket tests, and a full `docker compose` health-check smoke test on every push and pull request.
-4. **Offline Deterministic Test Matrix**:
-   - **Backend (`backend/tests/test_main.py`)**: 12 Pytest cases validating `Settings` anonymous fallback & fail-fast errors, ADS-B unit conversions (barometric ft -> m, groundspeed kts -> m/s, vertical rate fpm -> m/s), trail capping/pruning, `/health`, and `/ws` lifecycle.
-   - **Frontend (`frontend/src/utils/flightUtils.test.js`)**: 5 Node native test runner cases verifying flight phase categorization, search filtering, dead-reckoning projection accuracy, WebSocket URL resolution, and aviation unit formatting.
-
----
-
-## Governance, Licensing & Standards
-
-MAFlightTracker follows standardized open-source and security governance practices:
-
-- [LICENSE](LICENSE): MIT License — Copyright (c) 2026 Cappuccino-san.
-- [SECURITY.md](SECURITY.md): Supported versions, private vulnerability reporting, and response SLAs.
-- [CONTRIBUTING.md](CONTRIBUTING.md): Prerequisites, offline test commands, coding standards, and PR guidelines.
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): Contributor Covenant v2.1.
-- [Issue Templates](.github/ISSUE_TEMPLATE/): Structured bug report and feature request forms.
-- [Pull Request Template](.github/pull_request_template.md): Verification matrix and secret-hygiene checklist.
+[LICENSE](LICENSE) (MIT) · [SECURITY.md](SECURITY.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [Issue templates](.github/ISSUE_TEMPLATE/) · [PR template](.github/PULL_REQUEST_TEMPLATE.md)
