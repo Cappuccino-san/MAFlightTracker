@@ -26,3 +26,21 @@ dist/
 # OS / Editor
 .DS_Store
 Thumbs.db
+
+# Secrets / keys
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# Coverage / logs
+coverage/
+.coverage
+htmlcov/
+*.log
+
+# Editors
+.vscode/
+.idea/
+*.swp
