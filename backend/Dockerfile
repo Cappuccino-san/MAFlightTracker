@@ -2,7 +2,7 @@
 # MAFlightTracker Backend — Multi-stage FastAPI + Uvicorn Image
 # ==============================================================================
 
-FROM python:3.11-slim-bookworm AS builder
+FROM python:3.15-slim-bookworm AS builder
 WORKDIR /build
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -18,7 +18,7 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 # ------------------------------------------------------------------------------
 # Production Runtime (Non-Root)
 # ------------------------------------------------------------------------------
-FROM python:3.11-slim-bookworm AS runtime
+FROM python:3.15-slim-bookworm AS runtime
 WORKDIR /app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
