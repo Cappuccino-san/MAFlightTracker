@@ -88,7 +88,7 @@ docker compose down
 
 ## Code Standards & Style Guidelines
 
-- **Python (`backend/`)**: Follow PEP 8, pass `ruff check backend` cleanly, and validate new environment variables in `backend/config.py` (`pydantic-settings`).
+- **Python (`backend/`)**: Follow PEP 8, pass `ruff format --check backend` and `ruff check backend` cleanly, and validate new environment variables in `backend/config.py` (`pydantic-settings`).
 - **Frontend (`frontend/`)**: Pass `npm run lint` (Oxlint) with zero warnings/errors and keep pure telemetry/math helpers unit-tested under `frontend/src/utils/`.
 - **Offline Determinism**: Never add unit tests that depend on live external APIs (ADSB.lol, OpenSky, HexDB).
 - **Zero Secret Leaks**: Never commit `.env` files, API keys, or credentials. Always keep `.env.example` placeholder-only.
@@ -102,7 +102,22 @@ docker compose down
    - `fix/<short-description>` for bug fixes
    - `chore/<short-description>` for CI, Docker, dependencies, or documentation
 2. **Commit Messages**:
-   - Use Conventional Commits: `feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`.
+   - Use Conventional Commits: `<type>(<scope>): <imperative summary>` (types: `feat`, `fix`, `chore`, `docs`, `style`, `test`, `refactor`, `ci`), e.g. `feat(ci): add lint and test workflow`.
 3. **Verification**:
    - Ensure `ruff check backend`, `pytest -v backend/tests`, `npm run lint`, `npm test`, and `npm run build` all pass locally.
-   - Complete the checklist in `.github/pull_request_template.md`.
+   - Complete the checklist in `.github/PULL_REQUEST_TEMPLATE.md`.
+
+---
+
+## Branch Protection (`main`)
+
+Maintainers should enable the following under **GitHub → Settings → Branches → Add branch ruleset / protection rule** (target: `main`), or **Settings → Rules → Rulesets**:
+
+- Require a pull request before merging, with at least **1 approving review** and stale-review dismissal on new commits.
+- Require status checks to pass before merging (branches must be up to date):
+  - `Secret Scan (Gitleaks)`
+  - `Backend FastAPI (Python 3.11)` and `Backend FastAPI (Python 3.12)`
+  - `Frontend React + Vite`
+  - `Docker Compose Full-Stack Smoke Test`
+- Require linear history (squash merges) and block force pushes and branch deletion.
+- Do not allow bypassing the above settings (include administrators).
