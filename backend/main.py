@@ -37,7 +37,9 @@ class ConnectionManager:
     def disconnect(self, websocket: WebSocket):
         if websocket in self.active_connections:
             self.active_connections.remove(websocket)
-            logger.info("Client disconnected. Total clients: %d", len(self.active_connections))
+            logger.info(
+                "Client disconnected. Total clients: %d", len(self.active_connections)
+            )
 
     async def broadcast(self, message: dict):
         for connection in list(self.active_connections):
@@ -58,7 +60,9 @@ async def fetch_metadata(icao: str, callsign: str):
     aircraft_info = {}
     try:
         async with httpx.AsyncClient() as client:
-            resp = await client.get(f"https://hexdb.io/api/v1/aircraft/{icao}", timeout=5.0)
+            resp = await client.get(
+                f"https://hexdb.io/api/v1/aircraft/{icao}", timeout=5.0
+            )
             if resp.status_code == 200:
                 aircraft_info = resp.json()
     except (httpx.HTTPError, ValueError) as e:
@@ -116,7 +120,9 @@ def parse_states(states: list) -> list:
             velocity = gs * 0.514444 if isinstance(gs, (int, float)) else 0
 
             geom_rate = s.get("geom_rate")
-            vertical_rate = geom_rate * 0.00508 if isinstance(geom_rate, (int, float)) else 0
+            vertical_rate = (
+                geom_rate * 0.00508 if isinstance(geom_rate, (int, float)) else 0
+            )
 
             lat = s.get("lat")
             lon = s.get("lon")
@@ -149,7 +155,9 @@ def parse_states(states: list) -> list:
     return parsed
 
 
-def update_trails(parsed_data: list, cache: dict | None = None, max_points: int = 15) -> list:
+def update_trails(
+    parsed_data: list, cache: dict | None = None, max_points: int = 15
+) -> list:
     """Update rolling position trails per aircraft and prune stale ICAO entries."""
     target_cache = trail_cache if cache is None else cache
     current_icaos = set()
@@ -192,9 +200,13 @@ async def poll_opensky():
                         states = data.get("ac", [])
                         parsed_data = update_trails(parse_states(states))
                         logger.info("Found %d flights in radius.", len(parsed_data))
-                        await manager.broadcast({"type": "flights_update", "data": parsed_data})
+                        await manager.broadcast(
+                            {"type": "flights_update", "data": parsed_data}
+                        )
                     else:
-                        raise RuntimeError(f"ADSB.lol API error: {response.status_code}")
+                        raise RuntimeError(
+                            f"ADSB.lol API error: {response.status_code}"
+                        )
                 except (httpx.HTTPError, RuntimeError, ValueError) as e:
                     logger.error("Error fetching data: %s", e)
 
@@ -241,7 +253,9 @@ async def websocket_endpoint(websocket: WebSocket):
 def health_check():
     return {
         "status": "ok",
-        "auth_mode": "authenticated" if settings.has_opensky_credentials else "anonymous",
+        "auth_mode": "authenticated"
+        if settings.has_opensky_credentials
+        else "anonymous",
         "poll_interval": settings.poll_interval,
         "active_connections": len(manager.active_connections),
     }

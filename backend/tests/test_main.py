@@ -11,8 +11,8 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-from config import Settings
-from main import app, parse_states, update_trails
+from config import Settings  # noqa: E402
+from main import app, parse_states, update_trails  # noqa: E402
 
 
 class TestSettingsValidation:
@@ -42,10 +42,14 @@ class TestSettingsValidation:
 
     def test_partial_credentials_fail_fast(self):
         with pytest.raises(ValidationError, match="OPENSKY_USERNAME"):
-            Settings(_env_file=None, opensky_username="only-user", opensky_password=None)
+            Settings(
+                _env_file=None, opensky_username="only-user", opensky_password=None
+            )
 
         with pytest.raises(ValidationError, match="OPENSKY_PASSWORD"):
-            Settings(_env_file=None, opensky_username=None, opensky_password="only-value")
+            Settings(
+                _env_file=None, opensky_username=None, opensky_password="only-value"
+            )
 
     def test_invalid_poll_interval_fails_fast(self):
         with pytest.raises(ValidationError):
@@ -119,7 +123,9 @@ class TestTelemetryParsing:
     def test_update_trails_caps_history_and_prunes_stale(self):
         cache = {}
         for i in range(20):
-            batch = [{"icao": "abc123", "latitude": 42.0 + i * 0.01, "longitude": -71.0}]
+            batch = [
+                {"icao": "abc123", "latitude": 42.0 + i * 0.01, "longitude": -71.0}
+            ]
             result = update_trails(batch, cache=cache, max_points=15)
 
         assert len(result[0]["trail"]) == 15
